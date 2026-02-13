@@ -2,81 +2,156 @@ import SwiftUI
 
 struct RemoteControlView: View {
     let manager: AppleTVManager
+    @State private var isPressedMenu = false
+    @State private var isPressedHome = false
 
     var body: some View {
         VStack(spacing: 0) {
             // Header
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(manager.currentDevice?.name ?? "Apple TV")
-                        .font(.headline)
-                        .lineLimit(1)
-                    Text("Connected")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(.green)
+                    .frame(width: 8, height: 8)
+
+                Text(manager.currentDevice?.name ?? "Apple TV")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
                 Spacer()
+
                 Button {
                     manager.disconnect()
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .background(.ultraThinMaterial, in: Circle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .help("Disconnect")
             }
-            .padding(.horizontal)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
 
-            Divider()
-
-            // Trackpad area
+            // Trackpad
             TrackpadView(manager: manager)
-                .frame(height: 180)
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
+                .frame(height: 200)
+                .padding(.horizontal, 24)
 
-            Text("Swipe or tap to navigate")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .padding(.top, 4)
+            Text("Swipe or click to navigate")
+                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .foregroundStyle(.quaternary)
+                .padding(.top, 6)
 
-            // Button rows
-            VStack(spacing: 10) {
-                // Menu / Home row
-                HStack(spacing: 20) {
-                    RemoteButton(symbol: "chevron.backward", label: "Menu") {
-                        manager.pressButton(.menu)
-                    }
-                    RemoteButton(symbol: "house.fill", label: "Home") {
-                        manager.pressButton(.home)
-                    }
-                    RemoteButton(symbol: "playpause.fill", label: "Play") {
-                        manager.pressButton(.playPause)
-                    }
+            Spacer().frame(height: 20)
+
+            // Transport controls
+            HStack(spacing: 0) {
+                TransportButton(symbol: "backward.fill", size: 14) {
+                    manager.pressButton(.left)
                 }
+                Spacer()
+                TransportButton(symbol: "playpause.fill", size: 16) {
+                    manager.pressButton(.playPause)
+                }
+                Spacer()
+                TransportButton(symbol: "forward.fill", size: 14) {
+                    manager.pressButton(.right)
+                }
+            }
+            .padding(.horizontal, 50)
 
-                // Volume / Power row
-                HStack(spacing: 20) {
-                    RemoteButton(symbol: "speaker.minus.fill", label: "Vol-") {
-                        manager.pressButton(.volumeDown)
-                    }
-                    RemoteButton(symbol: "speaker.plus.fill", label: "Vol+") {
-                        manager.pressButton(.volumeUp)
-                    }
-                    RemoteButton(symbol: "power", label: "Sleep") {
-                        manager.pressButton(.sleep)
-                    }
+            Spacer().frame(height: 16)
+
+            // Bottom button row
+            HStack(spacing: 0) {
+                BottomButton(symbol: "chevron.backward", label: "Back") {
+                    manager.pressButton(.menu)
+                }
+                Spacer()
+                BottomButton(symbol: "tv.fill", label: "Home") {
+                    manager.pressButton(.home)
+                }
+                Spacer()
+                BottomButton(symbol: "speaker.wave.2.fill", label: "Vol +") {
+                    manager.pressButton(.volumeUp)
+                }
+                Spacer()
+                BottomButton(symbol: "speaker.fill", label: "Vol -") {
+                    manager.pressButton(.volumeDown)
+                }
+                Spacer()
+                BottomButton(symbol: "power", label: "Sleep") {
+                    manager.pressButton(.sleep)
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-
-            Spacer(minLength: 0)
+            .padding(.bottom, 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(KeyboardShortcutHandler(manager: manager))
+    }
+}
+
+// MARK: - Transport Button
+
+private struct TransportButton: View {
+    let symbol: String
+    let size: CGFloat
+    let action: () -> Void
+    @State private var isHovered = false
+    @State private var isPressed = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(isHovered ? .primary : .secondary)
+                .frame(width: 44, height: 44)
+                .background(
+                    Circle()
+                        .fill(isPressed ? .white.opacity(0.1) : isHovered ? .white.opacity(0.06) : .clear)
+                )
+                .scaleEffect(isPressed ? 0.9 : 1.0)
+                .animation(.easeOut(duration: 0.15), value: isPressed)
+                .animation(.easeOut(duration: 0.2), value: isHovered)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in isPressed = true }
+                .onEnded { _ in isPressed = false }
+        )
+    }
+}
+
+// MARK: - Bottom Button
+
+private struct BottomButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: symbol)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(isHovered ? .primary : .secondary)
+                Text(label)
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundStyle(isHovered ? .secondary : .quaternary)
+            }
+            .frame(width: 44, height: 38)
+            .animation(.easeOut(duration: 0.2), value: isHovered)
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
     }
 }
 
@@ -101,10 +176,12 @@ final class TrackpadNSView: NSView {
     private var trackingArea: NSTrackingArea?
     private var touchStartLocation: CGPoint?
     private var isDragging = false
+    private var isHovered = false
+    private var isPressed = false
 
     private let swipeThreshold: CGFloat = 10
     private var lastSendTime: Date = .distantPast
-    private let sendInterval: TimeInterval = 0.016 // ~60fps
+    private let sendInterval: TimeInterval = 0.016
 
     override var acceptsFirstResponder: Bool { true }
 
@@ -122,18 +199,50 @@ final class TrackpadNSView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 16, yRadius: 16)
-        NSColor.quaternaryLabelColor.setFill()
+        let cornerRadius: CGFloat = 20
+        let insetRect = bounds.insetBy(dx: 0.5, dy: 0.5)
+        let path = NSBezierPath(roundedRect: insetRect, xRadius: cornerRadius, yRadius: cornerRadius)
+
+        // Background fill - subtle gradient
+        let bgColor: NSColor = isPressed
+            ? NSColor.white.withAlphaComponent(0.08)
+            : isHovered
+                ? NSColor.white.withAlphaComponent(0.05)
+                : NSColor.white.withAlphaComponent(0.035)
+        bgColor.setFill()
         path.fill()
-        NSColor.tertiaryLabelColor.setStroke()
-        path.lineWidth = 1
+
+        // Border
+        let borderColor: NSColor = isHovered
+            ? NSColor.white.withAlphaComponent(0.15)
+            : NSColor.white.withAlphaComponent(0.08)
+        borderColor.setStroke()
+        path.lineWidth = 0.5
         path.stroke()
+
+        // Inner shadow effect at top
+        let innerHighlight = NSBezierPath(roundedRect: insetRect.insetBy(dx: 1, dy: 1), xRadius: cornerRadius - 1, yRadius: cornerRadius - 1)
+        NSColor.white.withAlphaComponent(0.03).setStroke()
+        innerHighlight.lineWidth = 0.5
+        innerHighlight.stroke()
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+        needsDisplay = true
     }
 
     override func mouseDown(with event: NSEvent) {
         let loc = convert(event.locationInWindow, from: nil)
         touchStartLocation = loc
         isDragging = false
+        isPressed = true
+        needsDisplay = true
 
         let (nx, ny) = normalized(loc)
         manager?.sendTouchEvent(phase: 1, x: nx, y: ny)
@@ -143,7 +252,6 @@ final class TrackpadNSView: NSView {
         let loc = convert(event.locationInWindow, from: nil)
         isDragging = true
 
-        // Throttle touch events
         let now = Date()
         guard now.timeIntervalSince(lastSendTime) >= sendInterval else { return }
         lastSendTime = now
@@ -154,15 +262,15 @@ final class TrackpadNSView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         let loc = convert(event.locationInWindow, from: nil)
+        isPressed = false
+        needsDisplay = true
 
         if !isDragging {
-            // Tap -> Select
             manager?.pressButton(.select)
         } else {
             let (nx, ny) = normalized(loc)
             manager?.sendTouchEvent(phase: 3, x: nx, y: ny)
 
-            // Check for directional swipe
             if let start = touchStartLocation {
                 let dx = loc.x - start.x
                 let dy = loc.y - start.y
@@ -172,7 +280,6 @@ final class TrackpadNSView: NSView {
                     if abs(dx) > abs(dy) {
                         manager?.pressButton(dx > 0 ? .right : .left)
                     } else {
-                        // Note: NSView Y is flipped (up = positive)
                         manager?.pressButton(dy > 0 ? .up : .down)
                     }
                 }
@@ -185,29 +292,8 @@ final class TrackpadNSView: NSView {
 
     private func normalized(_ point: CGPoint) -> (Double, Double) {
         let x = max(0, min(1, point.x / bounds.width))
-        let y = max(0, min(1, 1.0 - point.y / bounds.height)) // Flip Y
+        let y = max(0, min(1, 1.0 - point.y / bounds.height))
         return (x, y)
-    }
-}
-
-// MARK: - Remote Button
-
-struct RemoteButton: View {
-    let symbol: String
-    let label: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol)
-                    .font(.system(size: 18))
-                Text(label)
-                    .font(.caption2)
-            }
-            .frame(width: 60, height: 48)
-        }
-        .buttonStyle(.bordered)
     }
 }
 
@@ -243,28 +329,19 @@ final class KeyboardNSView: NSView {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, let manager = self.manager else { return event }
 
-            // Check for Cmd modifier (for volume)
             let hasCmd = event.modifierFlags.contains(.command)
 
             switch event.keyCode {
-            case 126: // Up arrow
-                if hasCmd {
-                    manager.pressButton(.volumeUp)
-                } else {
-                    manager.pressButton(.up)
-                }
+            case 126: // Up
+                manager.pressButton(hasCmd ? .volumeUp : .up)
                 return nil
-            case 125: // Down arrow
-                if hasCmd {
-                    manager.pressButton(.volumeDown)
-                } else {
-                    manager.pressButton(.down)
-                }
+            case 125: // Down
+                manager.pressButton(hasCmd ? .volumeDown : .down)
                 return nil
-            case 123: // Left arrow
+            case 123: // Left
                 manager.pressButton(.left)
                 return nil
-            case 124: // Right arrow
+            case 124: // Right
                 manager.pressButton(.right)
                 return nil
             case 36: // Return
