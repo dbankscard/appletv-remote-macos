@@ -183,6 +183,11 @@ final class TrackpadNSView: NSView {
     private var lastSendTime: Date = .distantPast
     private let sendInterval: TimeInterval = 0.016
 
+    // Scroll state - accumulate deltas and fire directional presses
+    private var scrollAccumX: CGFloat = 0
+    private var scrollAccumY: CGFloat = 0
+    private let scrollThreshold: CGFloat = 30
+
     override var acceptsFirstResponder: Bool { true }
 
     override func updateTrackingAreas() {
@@ -288,6 +293,40 @@ final class TrackpadNSView: NSView {
 
         touchStartLocation = nil
         isDragging = false
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        scrollAccumX += event.scrollingDeltaX
+        scrollAccumY += event.scrollingDeltaY
+
+        // Fire a directional press when accumulated delta exceeds threshold
+        if abs(scrollAccumX) > abs(scrollAccumY) {
+            if scrollAccumX > scrollThreshold {
+                manager?.pressButton(.right)
+                scrollAccumX = 0
+                scrollAccumY = 0
+            } else if scrollAccumX < -scrollThreshold {
+                manager?.pressButton(.left)
+                scrollAccumX = 0
+                scrollAccumY = 0
+            }
+        } else {
+            if scrollAccumY > scrollThreshold {
+                manager?.pressButton(.up)
+                scrollAccumX = 0
+                scrollAccumY = 0
+            } else if scrollAccumY < -scrollThreshold {
+                manager?.pressButton(.down)
+                scrollAccumX = 0
+                scrollAccumY = 0
+            }
+        }
+
+        // Decay accumulators if scroll stops (phase ended)
+        if event.phase == .ended || event.phase == .cancelled {
+            scrollAccumX = 0
+            scrollAccumY = 0
+        }
     }
 
     private func normalized(_ point: CGPoint) -> (Double, Double) {
