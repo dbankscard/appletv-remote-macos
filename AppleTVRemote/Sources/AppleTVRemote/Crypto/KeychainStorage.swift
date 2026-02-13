@@ -1,0 +1,64 @@
+import Foundation
+import Security
+
+enum KeychainStorage {
+    private static let service = "com.appletv-remote.credentials"
+
+    static func save(credentials: HAPCredentials, for deviceID: String) throws {
+        let data = try JSONEncoder().encode(credentials)
+
+        // Delete existing item first
+        let deleteQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: deviceID,
+        ]
+        SecItemDelete(deleteQuery as CFDictionary)
+
+        // Add new item
+        let addQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: deviceID,
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked,
+        ]
+        let status = SecItemAdd(addQuery as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw KeychainError.saveFailed(status)
+        }
+    }
+
+    static func load(for deviceID: String) -> HAPCredentials? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: deviceID,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var result: AnyObject?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else {
+            return nil
+        }
+        return try? JSONDecoder().decode(HAPCredentials.self, from: data)
+    }
+
+    static func delete(for deviceID: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: deviceID,
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
+
+    static func hasCreds(for deviceID: String) -> Bool {
+        load(for: deviceID) != nil
+    }
+
+    enum KeychainError: Error {
+        case saveFailed(OSStatus)
+    }
+}
